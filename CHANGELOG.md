@@ -1,9 +1,44 @@
 # Changelog
 
+## 0.2.1
+### Features/Changes
+- Added native media controls and playback metadata on Linux (MPRIS), macOS, and Windows.
+- Persisted configuration and the last selected station between runs.
+- Added explicit locale selection alongside automatic English/Russian locale detection.
+- Added playback recovery with bounded retries and exponential backoff.
+- Reworked the TUI, event handling, audio pipeline, configuration, and logging architecture.
+- Reduced idle rendering and bounded history growth.
+- Updated the audio and networking dependency stack.
+
+### Bug fixes
+- Fixed play/pause state, playback recovery, UDP port binding, and UDP message handling.
+- Fixed ICY metadata parsing when metadata spans multiple network reads.
+- Fixed configuration loading, log-level persistence, duplicate key handling, list layout, and history scrolling.
+- Fixed help text, missing translations, and shutdown warnings.
+
+## 0.1.3
+### Features/Changes
+- Added English and Russian localization with system locale detection.
+- Added the UDP `toggle` command.
+- Changed multi-word UDP commands to use spaces, such as `tune next`.
+- Reduced the playback buffer to improve responsiveness.
+
+### Bug fixes
+- Fixed locale detection and thread-safety issues in localization.
+
+## 0.1.2
+### Features/Changes
+- Added separate `--listen` and `--port` options for UDP control.
+- Added UDP broadcasting through `--broadcast`.
+- Added `tune next`, `tune prev`, `select up`, and `select down` UDP commands.
+- Changed Space to toggle playback.
+
+### Bug fixes
+- Fixed UDP command handling and unified listener/broadcast port selection.
+
 ## 0.1.1
 ### Features/Changes
 - Control player over UDP
-### Bug fixes
 
 ## 0.1.0
 Initial release
@@ -13,4 +48,3 @@ Initial release
 - Keyboard controls
 - Metadata loader
 - Logging levels
-### Bug fixes
