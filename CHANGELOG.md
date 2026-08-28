@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+### Bug fixes
+- Replaced the Swift-based macOS media-session bridge with native Objective-C bindings, allowing `cargo install somars` to build with Command Line Tools without full Xcode.
+
 ## 0.2.1
 ### Features/Changes
 - Added native media controls and playback metadata on Linux (MPRIS), macOS, and Windows.

@@ -1,15 +1,25 @@
 use crate::{action::Action, station::Station, PlaybackState};
 use anyhow::{bail, Context};
+use block2::RcBlock;
 use dispatch::Queue;
-use mediaplayer::prelude::{
-    Artwork, CommandEvent, CommandToken, HandlerStatus, NowPlayingInfo, NowPlayingInfoCenter,
-    NowPlayingMediaType, PlaybackState as NativePlaybackState, RemoteCommandCenter,
+use objc2::{rc::Retained, runtime::AnyObject, AnyThread, ClassType};
+use objc2_app_kit::NSImage;
+use objc2_foundation::{NSMutableDictionary, NSNumber, NSString, NSURL};
+use objc2_media_player::{
+    MPMediaItemArtwork, MPMediaItemPropertyAlbumTitle, MPMediaItemPropertyArtist,
+    MPMediaItemPropertyArtwork, MPMediaItemPropertyTitle, MPNowPlayingInfoCenter,
+    MPNowPlayingInfoMediaType, MPNowPlayingInfoPropertyAssetURL,
+    MPNowPlayingInfoPropertyDefaultPlaybackRate, MPNowPlayingInfoPropertyIsLiveStream,
+    MPNowPlayingInfoPropertyMediaType, MPNowPlayingInfoPropertyPlaybackRate,
+    MPNowPlayingInfoPropertyServiceIdentifier, MPNowPlayingPlaybackState, MPRemoteCommand,
+    MPRemoteCommandCenter, MPRemoteCommandEvent, MPRemoteCommandHandlerStatus,
 };
 use std::{
     cell::RefCell,
     collections::{hash_map::DefaultHasher, HashSet},
     hash::{Hash, Hasher},
     path::{Path, PathBuf},
+    ptr::NonNull,
     sync::{Arc, Mutex},
 };
 use tracing::warn;
@@ -24,10 +34,22 @@ struct SessionState {
 }
 
 struct MainThreadSession {
-    center: NowPlayingInfoCenter,
+    center: Retained<MPNowPlayingInfoCenter>,
     artwork_path: Option<PathBuf>,
-    artwork: Option<Artwork>,
-    _tokens: Vec<CommandToken>,
+    artwork: Option<Retained<MPMediaItemArtwork>>,
+    _commands: Vec<CommandRegistration>,
+}
+
+struct CommandRegistration {
+    command: Retained<MPRemoteCommand>,
+    token: Retained<AnyObject>,
+}
+
+impl Drop for CommandRegistration {
+    fn drop(&mut self) {
+        // SAFETY: token came from this command's addTargetWithHandler call.
+        unsafe { self.command.removeTarget(Some(&self.token)) };
+    }
 }
 
 thread_local! {
@@ -167,13 +189,13 @@ impl Drop for MediaSessionHandle {
 }
 
 fn initialize(action_tx: tokio::sync::mpsc::UnboundedSender<Action>) {
-    let commands = RemoteCommandCenter::shared();
-    enable_commands(&commands);
+    // SAFETY: Apple documents both accessors as process-wide shared objects.
+    let commands = unsafe { MPRemoteCommandCenter::sharedCommandCenter() };
     let session = MainThreadSession {
-        center: NowPlayingInfoCenter::default_center(),
+        center: unsafe { MPNowPlayingInfoCenter::defaultCenter() },
         artwork_path: None,
         artwork: None,
-        _tokens: command_tokens(&commands, action_tx),
+        _commands: command_registrations(&commands, action_tx),
     };
     MAIN_THREAD_SESSION.with(|slot| *slot.borrow_mut() = Some(session));
 }
@@ -197,46 +219,57 @@ fn apply(state: SessionState) {
                 state.artwork_path.as_deref(),
             );
         }
-        session
-            .center
-            .set_playback_state(to_native_playback_state(&state.playback_state));
+        // SAFETY: called on main thread with valid MediaPlayer enum value.
+        unsafe {
+            session
+                .center
+                .setPlaybackState(to_native_playback_state(&state.playback_state));
+        }
     });
 }
 
-fn enable_commands(commands: &RemoteCommandCenter) {
-    commands.play_command().set_enabled(true);
-    commands.pause_command().set_enabled(true);
-    commands.stop_command().set_enabled(true);
-    commands.toggle_play_pause_command().set_enabled(true);
-    commands.next_track_command().set_enabled(true);
-    commands.previous_track_command().set_enabled(true);
-}
-
-fn command_tokens(
-    commands: &RemoteCommandCenter,
+fn command_registrations(
+    commands: &MPRemoteCommandCenter,
     action_tx: tokio::sync::mpsc::UnboundedSender<Action>,
-) -> Vec<CommandToken> {
-    vec![
-        commands.on_play(command_handler(action_tx.clone(), Action::Play)),
-        commands.on_pause(command_handler(action_tx.clone(), Action::Pause)),
-        commands.on_stop(command_handler(action_tx.clone(), Action::Stop)),
-        commands.on_toggle_play_pause(command_handler(action_tx.clone(), Action::TogglePause)),
-        commands.on_next_track(command_handler(action_tx.clone(), Action::TuneNext)),
-        commands.on_previous_track(command_handler(action_tx, Action::TunePrev)),
-    ]
+) -> Vec<CommandRegistration> {
+    // SAFETY: command center owns and returns valid command instances.
+    unsafe {
+        vec![
+            register_command(commands.playCommand(), action_tx.clone(), Action::Play),
+            register_command(commands.pauseCommand(), action_tx.clone(), Action::Pause),
+            register_command(commands.stopCommand(), action_tx.clone(), Action::Stop),
+            register_command(
+                commands.togglePlayPauseCommand(),
+                action_tx.clone(),
+                Action::TogglePause,
+            ),
+            register_command(
+                commands.nextTrackCommand(),
+                action_tx.clone(),
+                Action::TuneNext,
+            ),
+            register_command(commands.previousTrackCommand(), action_tx, Action::TunePrev),
+        ]
+    }
 }
 
-fn command_handler(
+fn register_command(
+    command: Retained<MPRemoteCommand>,
     action_tx: tokio::sync::mpsc::UnboundedSender<Action>,
     action: Action,
-) -> impl FnMut(CommandEvent) -> HandlerStatus + Send + 'static {
-    move |_| {
+) -> CommandRegistration {
+    // SAFETY: command came from process-wide MPRemoteCommandCenter.
+    unsafe { command.setEnabled(true) };
+    let handler = RcBlock::new(move |_: NonNull<MPRemoteCommandEvent>| {
         if action_tx.send(action.clone()).is_ok() {
-            HandlerStatus::Success
+            MPRemoteCommandHandlerStatus::Success
         } else {
-            HandlerStatus::CommandFailed
+            MPRemoteCommandHandlerStatus::CommandFailed
         }
-    }
+    });
+    // SAFETY: captured sender is thread-safe; signature matches MediaPlayer handler contract.
+    let token = unsafe { command.addTargetWithHandler(&handler) };
+    CommandRegistration { command, token }
 }
 
 fn publish_metadata(
@@ -246,41 +279,102 @@ fn publish_metadata(
     playback_state: &PlaybackState,
     artwork_path: Option<&Path>,
 ) {
-    let mut info = NowPlayingInfo::new()
-        .title(track_title.unwrap_or(&station.title))
-        .album_title(&station.title)
-        .live_stream(true)
-        .media_type(NowPlayingMediaType::Audio)
-        .asset_url(&station.url)
-        .service_identifier("somars")
-        .default_playback_rate(1.0)
-        .playback_rate(if matches!(playback_state, PlaybackState::Playing) {
-            1.0
-        } else {
-            0.0
-        });
+    let info = NSMutableDictionary::<NSString, AnyObject>::new();
 
-    if !station.dj.is_empty() {
-        info = info.artist(&station.dj);
+    // SAFETY: each value matches the documented type for its MediaPlayer key.
+    unsafe {
+        insert_object(
+            &info,
+            MPMediaItemPropertyTitle,
+            NSString::from_str(track_title.unwrap_or(&station.title)),
+        );
+        insert_object(
+            &info,
+            MPMediaItemPropertyAlbumTitle,
+            NSString::from_str(&station.title),
+        );
+        insert_object(
+            &info,
+            MPNowPlayingInfoPropertyIsLiveStream,
+            NSNumber::new_bool(true),
+        );
+        insert_object(
+            &info,
+            MPNowPlayingInfoPropertyMediaType,
+            NSNumber::new_usize(MPNowPlayingInfoMediaType::Audio.0),
+        );
+        insert_object(
+            &info,
+            MPNowPlayingInfoPropertyServiceIdentifier,
+            NSString::from_str("somars"),
+        );
+        insert_object(
+            &info,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate,
+            NSNumber::new_f64(1.0),
+        );
+        insert_object(
+            &info,
+            MPNowPlayingInfoPropertyPlaybackRate,
+            NSNumber::new_f64(if matches!(playback_state, PlaybackState::Playing) {
+                1.0
+            } else {
+                0.0
+            }),
+        );
+        if let Some(url) = NSURL::URLWithString(&NSString::from_str(&station.url)) {
+            insert_object(&info, MPNowPlayingInfoPropertyAssetURL, url);
+        }
+        if !station.dj.is_empty() {
+            insert_object(
+                &info,
+                MPMediaItemPropertyArtist,
+                NSString::from_str(&station.dj),
+            );
+        }
     }
 
     if session.artwork_path.as_deref() != artwork_path {
         session.artwork_path = artwork_path.map(Path::to_path_buf);
-        session.artwork = artwork_path.and_then(|path| {
-            let path = path.to_string_lossy();
-            match Artwork::from_path(&path) {
-                Ok(artwork) => Some(artwork),
-                Err(error) => {
-                    warn!(%error, path = %path, "failed to load macOS artwork");
-                    None
-                }
-            }
-        });
+        session.artwork = artwork_path.and_then(load_artwork);
     }
 
-    session
-        .center
-        .set_now_playing_info_with_artwork(&info, session.artwork.as_ref());
+    if let Some(artwork) = session.artwork.clone() {
+        // SAFETY: artwork is correct value type for MPMediaItemPropertyArtwork.
+        unsafe { insert_object(&info, MPMediaItemPropertyArtwork, artwork) };
+    }
+
+    // SAFETY: dictionary uses NSString keys and valid Objective-C values.
+    unsafe { session.center.setNowPlayingInfo(Some(&info)) };
+}
+
+fn insert_object<T: ClassType + 'static>(
+    info: &NSMutableDictionary<NSString, AnyObject>,
+    key: &NSString,
+    value: Retained<T>,
+) {
+    let value: Retained<AnyObject> = value.into();
+    info.insert(key, &value);
+}
+
+fn load_artwork(path: &Path) -> Option<Retained<MPMediaItemArtwork>> {
+    let path_string = NSString::from_str(path.to_string_lossy().as_ref());
+    let image = NSImage::initWithContentsOfFile(NSImage::alloc(), &path_string);
+    let Some(image) = image else {
+        warn!(path = %path.display(), "failed to load macOS artwork");
+        return None;
+    };
+    let size = image.size();
+    let image_handler = RcBlock::new(move |_| NonNull::from(&*image));
+
+    // SAFETY: handler returns a retained NSImage for artwork lifetime.
+    Some(unsafe {
+        MPMediaItemArtwork::initWithBoundsSize_requestHandler(
+            MPMediaItemArtwork::alloc(),
+            size,
+            &image_handler,
+        )
+    })
 }
 
 fn cached_artwork_path(url: &str) -> Option<PathBuf> {
@@ -345,10 +439,10 @@ async fn download_artwork(url: &str) -> anyhow::Result<PathBuf> {
     Ok(path)
 }
 
-fn to_native_playback_state(state: &PlaybackState) -> NativePlaybackState {
+fn to_native_playback_state(state: &PlaybackState) -> MPNowPlayingPlaybackState {
     match state {
-        PlaybackState::Playing => NativePlaybackState::Playing,
-        PlaybackState::Paused => NativePlaybackState::Paused,
-        PlaybackState::Stopped => NativePlaybackState::Stopped,
+        PlaybackState::Playing => MPNowPlayingPlaybackState::Playing,
+        PlaybackState::Paused => MPNowPlayingPlaybackState::Paused,
+        PlaybackState::Stopped => MPNowPlayingPlaybackState::Stopped,
     }
 }

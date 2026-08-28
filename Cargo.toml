@@ -1,6 +1,6 @@
 [package]
 name = "somars"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 authors = ["Max Vasiliev <max@vasiliev.me>"]
 description = "A rusty soma.fm player"
@@ -54,8 +54,7 @@ signal-hook = "0.3"
 mpris-server = { version = "0.10.0", features = ["tokio"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-# 0.4.3 allows incompatible apple-cf releases; 0.2.1 keeps the compatible range.
-mediaplayer = "=0.2.1"
+block2 = "0.6.2"
 dispatch = "0.2.0"
 objc2 = "0.6.4"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
@@ -63,12 +62,28 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSApplication",
     "NSEvent",
     "NSGraphicsContext",
+    "NSImage",
     "NSResponder",
     "NSRunningApplication",
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "NSDictionary",
     "std",
     "NSGeometry",
+    "NSObject",
+    "NSString",
+    "NSURL",
+    "NSValue",
+] }
+objc2-media-player = { version = "0.3.2", default-features = false, features = [
+    "block2",
+    "MPMediaItem",
+    "MPNowPlayingInfoCenter",
+    "MPRemoteCommand",
+    "MPRemoteCommandCenter",
+    "MPRemoteCommandEvent",
+    "objc2-app-kit",
+    "objc2-core-foundation",
 ] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
