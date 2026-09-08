@@ -9,6 +9,7 @@ use crate::{
     config::Config,
     event::Event,
     media_session::MediaSessionHandle,
+    scrobbling::ScrobblingHandle,
     station::Station,
     tui::Tui,
     MessageType, PlaybackState,
@@ -47,6 +48,7 @@ pub struct App {
     pub playback_state: PlaybackState,
     pub volume: f32,
     media_session: MediaSessionHandle,
+    scrobbling: Option<ScrobblingHandle>,
 
     // Audio
     #[allow(dead_code)]
@@ -108,6 +110,7 @@ impl App {
         log_tx: mpsc::Sender<HistoryMessage>,
         config: Config,
         initial_station: Option<String>,
+        scrobbling: Option<ScrobblingHandle>,
     ) -> Self {
         let (action_tx, action_rx) = mpsc::unbounded_channel();
 
@@ -135,6 +138,7 @@ impl App {
             playback_state: PlaybackState::Stopped,
             volume,
             media_session,
+            scrobbling,
             audio_manager: audio::AudioManager::new(),
             sink: Some(sink),
             metadata_tx,
@@ -225,6 +229,9 @@ impl App {
             }
         }
 
+        if let Some(scrobbling) = &self.scrobbling {
+            scrobbling.stop();
+        }
         tui.exit()?;
         Ok(())
     }
@@ -343,6 +350,13 @@ impl App {
                 Action::SetPlaybackState(state) => {
                     self.playback_state = state.clone();
                     self.media_session.set_playback_state(state.clone());
+                    if let Some(scrobbling) = &self.scrobbling {
+                        match state {
+                            PlaybackState::Playing => scrobbling.resume(),
+                            PlaybackState::Paused => scrobbling.pause(),
+                            PlaybackState::Stopped => scrobbling.stop(),
+                        }
+                    }
                 }
                 Action::SetVolume(level) => {
                     self.volume = level.clamp(0.0, 2.0);
@@ -725,6 +739,10 @@ impl App {
             info!(station_id = %station.id, station_title = %station.title, "Starting playback");
 
             if let Some(sink) = self.sink.clone() {
+                if let Some(scrobbling) = &self.scrobbling {
+                    scrobbling.stop();
+                    scrobbling.resume();
+                }
                 self.active_station = Some(self.selected_station);
                 let current_time = Instant::now();
                 self.playback_start_time = Some(current_time);
@@ -790,6 +808,9 @@ impl App {
         debug!("stop_playback called");
         let old_state = self.playback_state.clone();
         self.abort_playback_task();
+        if let Some(scrobbling) = &self.scrobbling {
+            scrobbling.stop();
+        }
         if let Some(ref sink) = self.sink {
             if let Ok(sink) = sink.lock() {
                 match self.playback_state {
@@ -849,6 +870,9 @@ impl App {
                         self.total_played += start.elapsed();
                     }
                     self.last_pause_time = Some(Instant::now());
+                    if let Some(scrobbling) = &self.scrobbling {
+                        scrobbling.pause();
+                    }
 
                     // Sync state to components
                     let _ = self
@@ -871,6 +895,9 @@ impl App {
                     self.playback_state = PlaybackState::Playing;
                     self.playback_start_time = Some(Instant::now());
                     self.last_pause_time = None;
+                    if let Some(scrobbling) = &self.scrobbling {
+                        scrobbling.resume();
+                    }
 
                     // Sync state to components
                     let _ = self

@@ -13,6 +13,7 @@ A Rust implementation of a SomaFM internet radio player with TUI interface and U
 - Persistent volume, station, logging, UDP, and audio settings
 - Automatic playback recovery
 - Native desktop media integration (Linux MPRIS, macOS Now Playing, Windows SMTC)
+- Optional Last.fm and ListenBrainz scrobbling
 - Cross-platform support (Linux/macOS/Windows)
 
 ## Installation
@@ -68,6 +69,59 @@ audio_output_buffer_frames = 4096
 ```
 
 `last_station` is added after a station has been played. Command-line options override corresponding config values for the current run.
+
+### Scrobbling
+
+Scrobbling is opt-in. Add either service to the same config file:
+
+```toml
+lastfm-key = "Last.fm API key"
+lastfm-secret = "Last.fm API secret"
+
+listenbrainz-token = "ListenBrainz user token"
+```
+
+On first interactive startup with Last.fm enabled, `somars` asks for the Last.fm username and password, exchanges them for a long-lived session key, and saves it as `lastfm-session` beside the config file with user-only permissions. Alternatively set `lastfm-session-key` in the config or `LASTFM_SESSION_KEY` in the environment.
+
+#### Multiple ListenBrainz servers
+
+To send listens to multiple ListenBrainz-compatible servers, add one `[[listenbrainz]]` block per server to `config.toml`. For example, to use ListenBrainz and a self-hosted instance:
+
+```toml
+[[listenbrainz]]
+url = "https://api.listenbrainz.org"
+token = "ListenBrainz user token"
+
+[[listenbrainz]]
+url = "https://music.example.com"
+token = "Self-hosted instance user token"
+```
+
+Replace `https://music.example.com` with your instance's API base URL and each token with the user token issued by that server, then restart `somars`. The `/1/` API suffix is added automatically if omitted. Add more `[[listenbrainz]]` blocks for additional servers.
+
+Now-playing updates and scrobbles are sent to every successfully initialized server. All servers share the same `min-play-time` threshold. Keep top-level settings, including `min-play-time` and Last.fm credentials, before the first `[[listenbrainz]]` block.
+
+When any `[[listenbrainz]]` blocks are present, both the shorthand `listenbrainz-token` and the `LISTENBRAINZ_TOKEN` environment variable are ignored; each block must contain its own `token`. Without these blocks, `LISTENBRAINZ_TOKEN` overrides `listenbrainz-token`. `LASTFM_KEY` and `LASTFM_SECRET` override their matching config values in either configuration.
+
+#### Scrobbling threshold (`min-play-time`)
+
+`min-play-time` sets how many seconds of a track you must listen to before it qualifies for scrobbling. It applies to all configured Last.fm and ListenBrainz services. Paused time does not count.
+
+By default, this optional setting is **unset**, and `somars` uses the Last.fm rule:
+
+- Known track duration: half the duration or 240 seconds, whichever is shorter.
+- Unknown track duration: 240 seconds. Radio streams do not publish duration, so `somars` derives completed-track duration from SomaFM's structured song feed when the next track arrives.
+- Tracks with a known duration of 30 seconds or less are excluded, even with a custom threshold.
+
+To use a fixed 60-second threshold, add this at the top level of `config.toml`, before any table headers such as `[[listenbrainz]]`:
+
+```toml
+min-play-time = 60
+```
+
+Replace `60` with the desired number of seconds and restart `somars`. This replaces the default timing rule, including for tracks whose duration is unknown. Remove the setting to restore the default behavior.
+
+Artist, title, album, and broadcast start time come from `https://somafm.com/songs/<station-id>.json`. The ICY `Artist - Title` string is used only as a fallback; metadata without both artist and title is ignored.
 
 ## UDP Command Interface
 

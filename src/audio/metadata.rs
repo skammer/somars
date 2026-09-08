@@ -8,8 +8,12 @@
 /// Metadata event extracted from audio stream
 #[derive(Debug, Clone)]
 pub enum MetadataEvent {
-    /// New track information (title - artist format)
-    Track { station: String, title: String },
+    /// New track information (artist - title format)
+    Track {
+        station_id: String,
+        station: String,
+        title: String,
+    },
     /// Bitrate information
     Bitrate(u64),
     /// Stream started
@@ -25,6 +29,7 @@ mod tests {
     #[test]
     fn test_metadata_event_creation() {
         let event = MetadataEvent::Track {
+            station_id: "test".to_string(),
             station: "Test Station".to_string(),
             title: "Test Song".to_string(),
         };

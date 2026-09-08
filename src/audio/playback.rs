@@ -234,12 +234,14 @@ pub fn start_playback(
 ) -> tokio::task::JoinHandle<AudioResult<()>> {
     tokio::spawn(async move {
         let station_url = station.url.clone();
+        let station_id = station.id.clone();
         let station_title = station.title.clone();
         let mut restart_attempts = 0;
 
         loop {
             let prepared = match prepare_attempt(
                 &station_url,
+                &station_id,
                 &station_title,
                 metadata_tx.clone(),
                 log_tx.clone(),
@@ -382,12 +384,14 @@ async fn try_restart_after_error(
 
 async fn prepare_attempt(
     station_url: &str,
+    station_id: &str,
     station_title: &str,
     metadata_tx: mpsc::Sender<MetadataEvent>,
     log_tx: mpsc::Sender<HistoryMessage>,
     config: StreamConfig,
 ) -> AudioResult<PreparedAttempt> {
     let station_url = station_url.to_string();
+    let station_id = station_id.to_string();
     let station_title = station_title.to_string();
     let log_tx_for_stream = log_tx.clone();
     let config_for_connect = config.clone();
@@ -455,11 +459,13 @@ async fn prepare_attempt(
 
     let (inner_metadata_tx, mut metadata_rx) = mpsc::channel::<String>(32);
     let log_tx_for_metadata = log_tx.clone();
+    let station_id_for_metadata = station_id.clone();
     let station_title_for_metadata = station_title.clone();
     tokio::spawn(async move {
         while let Some(title) = metadata_rx.recv().await {
             let _ = metadata_tx
                 .send(MetadataEvent::Track {
+                    station_id: station_id_for_metadata.clone(),
                     station: station_title_for_metadata.clone(),
                     title: title.clone(),
                 })

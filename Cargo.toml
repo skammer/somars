@@ -1,6 +1,6 @@
 [package]
 name = "somars"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 authors = ["Max Vasiliev <max@vasiliev.me>"]
 description = "A rusty soma.fm player"
@@ -36,6 +36,9 @@ stream-download = { version = "0.22.9", features = [
 ] }
 url = "2.5.4"
 icy-metadata = { version = "0.5.1", features = ["serde", "reqwest"] }
+listenbrainz = "0.8.1"
+rustfm-scrobble-proxy = "2.0.1"
+rpassword = "7.5.0"
 fluent = "0.17.0"
 fluent-bundle = "0.16.0"
 fluent-langneg = "0.14.2"

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+### Features/Changes
+- Added optional Last.fm and ListenBrainz scrobbling with multiple ListenBrainz-compatible targets.
+- Added structured SomaFM artist/title/album resolution and Last.fm-compatible play-time rules that exclude paused time.
+- Documented custom scrobbling thresholds and configuration for multiple ListenBrainz servers.
+
 ## 0.2.2
 ### Bug fixes
 - Replaced the Swift-based macOS media-session bridge with native Objective-C bindings, allowing `cargo install somars` to build with Command Line Tools without full Xcode.

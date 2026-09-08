@@ -100,6 +100,8 @@ pub struct Config {
     pub audio_buffer_size_bytes: usize,
     #[serde(default = "default_audio_output_buffer_frames")]
     pub audio_output_buffer_frames: u32,
+    #[serde(flatten)]
+    pub scrobbling: crate::scrobbling::Config,
 }
 
 fn default_volume() -> f32 {
@@ -142,6 +144,7 @@ impl Default for Config {
             audio_startup_prefetch_seconds: default_audio_startup_prefetch_seconds(),
             audio_buffer_size_bytes: default_audio_buffer_size_bytes(),
             audio_output_buffer_frames: default_audio_output_buffer_frames(),
+            scrobbling: crate::scrobbling::Config::default(),
         }
     }
 }
@@ -262,6 +265,7 @@ mod tests {
         assert_eq!(config.audio_startup_prefetch_seconds, 3);
         assert_eq!(config.audio_buffer_size_bytes, 8 * 1024 * 1024);
         assert_eq!(config.audio_output_buffer_frames, 4096);
+        assert_eq!(config.scrobbling, crate::scrobbling::Config::default());
     }
 
     #[test]
@@ -270,5 +274,26 @@ mod tests {
         // Volume should be clamped between 0.0 and 2.0
         assert!(config.volume >= 0.0);
         assert!(config.volume <= 2.0);
+    }
+
+    #[test]
+    fn test_scrobbling_config_round_trip() {
+        let source = r#"
+lastfm-key = "key"
+lastfm-secret = "secret"
+min-play-time = 60
+
+[[listenbrainz]]
+url = "https://api.listenbrainz.org"
+token = "token"
+"#;
+        let config: Config = toml::from_str(source).unwrap();
+        assert_eq!(config.scrobbling.lastfm_key.as_deref(), Some("key"));
+        assert_eq!(config.scrobbling.min_play_time, Some(60));
+        assert_eq!(config.scrobbling.listenbrainz.len(), 1);
+
+        let serialized = toml::to_string_pretty(&config).unwrap();
+        let reparsed: Config = toml::from_str(&serialized).unwrap();
+        assert_eq!(reparsed.scrobbling, config.scrobbling);
     }
 }

@@ -35,6 +35,7 @@ mod logging;
 #[cfg(target_os = "macos")]
 mod macos_runtime;
 mod media_session;
+mod scrobbling;
 mod tui;
 mod utils;
 use app::App;
@@ -172,6 +173,15 @@ async fn async_main() -> color_eyre::eyre::Result<()> {
         return Ok(());
     }
 
+    let session_path = config_file_path
+        .as_ref()
+        .map(std::path::PathBuf::from)
+        .or_else(|| config::Config::config_path().ok())
+        .and_then(|path| path.parent().map(|parent| parent.join("lastfm-session")));
+    let scrobbling = session_path
+        .as_deref()
+        .and_then(|path| scrobbling::start(&config.scrobbling, path));
+
     // Setup terminal
     enable_raw_mode().map_err(|e| color_eyre::eyre::eyre!("Failed to enable raw mode: {}", e))?;
     let mut stdout = io::stdout();
@@ -251,14 +261,29 @@ async fn async_main() -> color_eyre::eyre::Result<()> {
         log_tx.clone(),
         config.clone(),
         initial_station,
+        scrobbling.clone(),
     );
 
     // Forward ICY stream metadata into application state and desktop media sessions.
     let metadata_action_tx = app.action_tx.clone();
+    let mut metadata_resolver = scrobbling::metadata::Resolver::new();
     tokio::spawn(async move {
         while let Some(event) = metadata_rx.recv().await {
-            if let audio::MetadataEvent::Track { station, title } = event {
-                let _ = metadata_action_tx.send(action::Action::MetadataUpdate { station, title });
+            if let audio::MetadataEvent::Track {
+                station_id,
+                station,
+                title,
+            } = event
+            {
+                let _ = metadata_action_tx.send(action::Action::MetadataUpdate {
+                    station,
+                    title: title.clone(),
+                });
+                if let Some(scrobbling) = &scrobbling {
+                    if let Some(track) = metadata_resolver.resolve(&station_id, &title).await {
+                        scrobbling.track(track);
+                    }
+                }
             }
         }
     });
