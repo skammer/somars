@@ -62,6 +62,8 @@ volume = 1.0
 log_level = 1
 udp_port = 8069
 udp_enabled = false
+stream_format = "mp3"
+stream_max_bitrate = 0
 audio_prefetch_seconds = 20
 audio_startup_prefetch_seconds = 3
 audio_buffer_size_bytes = 8388608
@@ -69,6 +71,12 @@ audio_output_buffer_frames = 4096
 ```
 
 `last_station` is added after a station has been played. Command-line options override corresponding config values for the current run.
+
+`stream_format` selects `"mp3"` or `"aac"` (AAC-LC or HE-AAC/aacPlus). `stream_max_bitrate` is the maximum nominal bitrate in kbps; `0` means unlimited. Restart after changing these settings. Somars selects the highest available bitrate within the limit in the requested format, including lower-rate streams advertised on SomaFM's direct-links pages. It does not switch formats or exceed the limit when no matching stream is available; the station remains listed and reports an error when played.
+
+For example, `stream_format = "mp3"` with `stream_max_bitrate = 256` permits MP3 256 or lower, excluding MP3 320. Use `stream_format = "aac"` with `stream_max_bitrate = 128` for AAC up to 128 kbps; limits of 64 or 32 select the corresponding HE-AAC streams when available. Rates are read from resolved stream URLs, not playlist filenames or fixed quality presets. This is a stream selection limit, not a network traffic shaper or transcoder.
+
+AAC uses the bundled FDK AAC decoder for MPEG-2/MPEG-4 ADTS, including HE-AAC SBR/PS. Building from source requires a C++ compiler in addition to the existing platform dependencies. The Rust bindings are MIT-licensed; bundled libfdk-aac has its own license.
 
 ### Scrobbling
 

@@ -80,6 +80,23 @@ impl std::error::Error for ConfigError {
 /// Result type for config operations
 pub type ConfigResult<T> = Result<T, ConfigError>;
 
+#[derive(Debug, Default, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum StreamFormat {
+    #[default]
+    Mp3,
+    Aac,
+}
+
+impl StreamFormat {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Mp3 => "mp3",
+            Self::Aac => "aac",
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Config {
     #[serde(default = "default_volume")]
@@ -92,6 +109,11 @@ pub struct Config {
     pub udp_port: u16,
     #[serde(default)]
     pub udp_enabled: bool,
+    #[serde(default)]
+    pub stream_format: StreamFormat,
+    /// Maximum nominal stream bitrate in kbps; zero means unlimited.
+    #[serde(default)]
+    pub stream_max_bitrate: u32,
     #[serde(default = "default_audio_prefetch_seconds")]
     pub audio_prefetch_seconds: u64,
     #[serde(default = "default_audio_startup_prefetch_seconds")]
@@ -140,6 +162,8 @@ impl Default for Config {
             log_level: default_log_level(),
             udp_port: default_udp_port(),
             udp_enabled: false,
+            stream_format: StreamFormat::default(),
+            stream_max_bitrate: 0,
             audio_prefetch_seconds: default_audio_prefetch_seconds(),
             audio_startup_prefetch_seconds: default_audio_startup_prefetch_seconds(),
             audio_buffer_size_bytes: default_audio_buffer_size_bytes(),
@@ -261,11 +285,28 @@ mod tests {
         assert_eq!(config.udp_port, 8069);
         assert_eq!(config.udp_enabled, false);
         assert_eq!(config.last_station, None);
+        assert_eq!(config.stream_format, StreamFormat::Mp3);
+        assert_eq!(config.stream_max_bitrate, 0);
         assert_eq!(config.audio_prefetch_seconds, 20);
         assert_eq!(config.audio_startup_prefetch_seconds, 3);
         assert_eq!(config.audio_buffer_size_bytes, 8 * 1024 * 1024);
         assert_eq!(config.audio_output_buffer_frames, 4096);
         assert_eq!(config.scrobbling, crate::scrobbling::Config::default());
+    }
+
+    #[test]
+    fn stream_preferences_round_trip_and_old_config_defaults() {
+        let old: Config = toml::from_str("volume = 0.5").unwrap();
+        assert_eq!(old.stream_format, StreamFormat::Mp3);
+        assert_eq!(old.stream_max_bitrate, 0);
+        let config: Config =
+            toml::from_str("stream_format = \"aac\"\nstream_max_bitrate = 192").unwrap();
+        let saved = toml::to_string(&config).unwrap();
+        let loaded: Config = toml::from_str(&saved).unwrap();
+        assert_eq!(loaded.stream_format, StreamFormat::Aac);
+        assert_eq!(loaded.stream_max_bitrate, 192);
+        assert!(toml::from_str::<Config>("stream_format = \"aacp\"").is_err());
+        assert!(toml::from_str::<Config>("stream_max_bitrate = -1").is_err());
     }
 
     #[test]

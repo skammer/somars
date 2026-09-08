@@ -481,19 +481,25 @@ async fn prepare_attempt(
     });
 
     let config_for_decoder = config.clone();
+    let is_aac = parse_url(&station_url)?.path().ends_with("-aac");
     let source_result = tokio::task::spawn_blocking(move || {
-        let decoder = Decoder::new(IcyMetadataReader::new(
-            reader,
-            icy_headers.metadata_interval(),
-            move |metadata| {
+        let reader =
+            IcyMetadataReader::new(reader, icy_headers.metadata_interval(), move |metadata| {
                 if let Ok(metadata) = metadata {
                     if let Some(title) = metadata.stream_title() {
                         let _ = inner_metadata_tx.blocking_send(title.to_string());
                     }
                 }
-            },
-        ))
-        .map_err(|e| AudioError::DecodeError(format!("Failed to construct decoder: {}", e)))?;
+            });
+        let decoder: Box<dyn Source + Send> = if is_aac {
+            Box::new(super::aac::AacSource::new(reader).map_err(|e| {
+                AudioError::DecodeError(format!("Failed to construct AAC decoder: {}", e))
+            })?)
+        } else {
+            Box::new(Decoder::new(reader).map_err(|e| {
+                AudioError::DecodeError(format!("Failed to construct decoder: {}", e))
+            })?)
+        };
 
         Ok::<_, AudioError>(BufferedStreamSource::from_source(
             decoder,

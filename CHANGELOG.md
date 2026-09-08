@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+- Added FDK AAC decoding for AAC-LC and HE-AAC/aacPlus streams, including MPEG-2 ADTS.
+- Added `stream_format` (MP3 or AAC) and `stream_max_bitrate` (kbps, 0 for unlimited) settings, selecting streams without exceeding the configured limit.
+- Discover lower-bitrate alternatives from SomaFM's direct-links pages when the catalog's highest bitrate exceeds the limit.
+
 ## 0.2.3
 ### Features/Changes
 - Added optional Last.fm and ListenBrainz scrobbling with multiple ListenBrainz-compatible targets.

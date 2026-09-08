@@ -290,8 +290,10 @@ async fn async_main() -> color_eyre::eyre::Result<()> {
 
     // Spawn station fetching task
     let action_tx_clone = app.action_tx.clone();
+    let stream_format = config.stream_format;
+    let stream_max_bitrate = config.stream_max_bitrate;
     tokio::spawn(async move {
-        match Station::fetch_all().await {
+        match Station::fetch_all(stream_format, stream_max_bitrate).await {
             Ok(stations) => {
                 let _ = action_tx_clone.send(action::Action::UpdateStations(stations));
             }

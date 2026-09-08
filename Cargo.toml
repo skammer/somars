@@ -1,6 +1,6 @@
 [package]
 name = "somars"
-version = "0.2.3"
+version = "0.2.4"
 edition = "2021"
 authors = ["Max Vasiliev <max@vasiliev.me>"]
 description = "A rusty soma.fm player"
@@ -19,6 +19,7 @@ color-eyre = "0.6"        # Better error handling for migration
 crossterm = { version = "0.29", features = ["event-stream"] }
 futures = "0.3"
 futures-util = "0.3"
+fdk-aac = "0.8"
 ratatui = "0.29.0"
 reqwest = { version = "0.12.26", features = ["json", "stream"] }
 rodio = { version = "0.21.1", features = ["symphonia-all", "playback"] }

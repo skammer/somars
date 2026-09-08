@@ -736,6 +736,16 @@ impl App {
         debug!("play_station called");
         if let Some(station) = self.stations.get(self.selected_station) {
             let station = station.clone();
+            if station.url.is_empty() {
+                self.add_history_message(
+                    crate::i18n::t("stream-unavailable")
+                        .replace("{$station}", &station.title)
+                        .replace("{$format}", self.config.stream_format.as_str())
+                        .replace("{$bitrate}", &self.config.stream_max_bitrate.to_string()),
+                    MessageType::Error,
+                );
+                return Ok(());
+            }
             info!(station_id = %station.id, station_title = %station.title, "Starting playback");
 
             if let Some(sink) = self.sink.clone() {
