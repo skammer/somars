@@ -49,7 +49,7 @@ auto-playing = Автоматическое воспроизведение ст�
 underrun-detected = Аудио буфер пуст, перезапуск воспроизведения...
 
 # Help screen
-help-title = Справка
+help-title = О somars
 help-keyboard = Управление с клавиатуры
 help-enter = Воспроизвести выбранную станцию
 help-space = Остановить/Начать воспроизведение
@@ -69,3 +69,17 @@ help-locale = Установить язык (en, ru)
 help-close = Нажмите ? чтобы закрыть эту справку
 help-homepage = Домашняя страница:
 stream-unavailable = Нет доступного потока для {$station}: формат {$format}, максимум {$bitrate} кбит/с (0 = без лимита). Проверьте настройки потока или повторите после перезапуска.
+
+about-description = Терминальный плеер независимого радио SomaFM, которое поддерживают слушатели.
+about-scrobbling = Скробблинг
+about-disabled = Не включён
+about-configured = Настроен
+about-stream = Текущий стрим
+about-unknown-bitrate = битрейт неизвестен
+about-channels = кан.
+about-scroll = PgUp/PgDn · Esc
+about-status = Статус
+about-station = Станция
+about-format = Формат
+about-bitrate = Битрейт
+about-audio = Аудио

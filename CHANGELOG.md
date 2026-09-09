@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+- Replaced duplicate help shortcuts with application information, per-service scrobbling status, and current stream details (format, ICY bitrate, sample rate, channels, and volume).
+- Organized the information popup into aligned rows with colored headings and statuses in English and Russian.
+- Fixed the clipped homepage link with content-sized layout and PgUp/PgDn scrolling on small terminals.
+
 ## 0.2.4
 - Added FDK AAC decoding for AAC-LC and HE-AAC/aacPlus streams, including MPEG-2 ADTS.
 - Added `stream_format` (MP3 or AAC) and `stream_max_bitrate` (kbps, 0 for unlimited) settings, selecting streams without exceeding the configured limit.

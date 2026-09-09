@@ -90,6 +90,7 @@ trait Service: Send {
 #[derive(Clone, Debug)]
 pub struct ScrobblingHandle {
     tx: mpsc::Sender<Command>,
+    pub services: Vec<String>,
 }
 
 impl ScrobblingHandle {
@@ -153,6 +154,10 @@ pub fn start(config: &Config, session_path: &Path) -> Option<ScrobblingHandle> {
         return None;
     }
 
+    let service_names = services
+        .iter()
+        .map(|service| service.name().to_string())
+        .collect();
     let (tx, rx) = mpsc::channel();
     let min_play_time = config.min_play_time.map(Duration::from_secs);
     if let Err(error) = std::thread::Builder::new()
@@ -163,7 +168,10 @@ pub fn start(config: &Config, session_path: &Path) -> Option<ScrobblingHandle> {
         return None;
     }
 
-    Some(ScrobblingHandle { tx })
+    Some(ScrobblingHandle {
+        tx,
+        services: service_names,
+    })
 }
 
 fn env_value(name: &str) -> Option<String> {

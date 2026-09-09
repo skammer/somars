@@ -49,7 +49,7 @@ auto-playing = Auto-playing station: {$id}
 underrun-detected = Audio buffer underrun detected, restarting playback...
 
 # Help screen
-help-title = Help
+help-title = About somars
 help-keyboard = Keyboard Controls
 help-enter = Play selected station
 help-space = Stop/Start playback
@@ -69,3 +69,17 @@ help-locale = Set the locale (en, ru)
 help-close = Press ? to close this help screen
 help-homepage = Homepage:
 stream-unavailable = No available stream for {$station}: format {$format}, maximum {$bitrate} kbps (0 = unlimited). Check stream settings or retry after restarting.
+
+about-description = A terminal player for SomaFM’s independent, listener-supported radio.
+about-scrobbling = Scrobbling
+about-disabled = Not enabled
+about-configured = Configured
+about-stream = Current stream
+about-unknown-bitrate = bitrate unknown
+about-channels = channels
+about-scroll = PgUp/PgDn · Esc
+about-status = Status
+about-station = Station
+about-format = Format
+about-bitrate = Bitrate
+about-audio = Audio

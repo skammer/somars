@@ -125,7 +125,12 @@ impl App {
             Box::new(StationList::new()),
             Box::new(NowPlaying::new()),
             Box::new(History::new()),
-            Box::new(Help::new()),
+            Box::new(Help::with_services(
+                scrobbling
+                    .as_ref()
+                    .map(|handle| handle.services.clone())
+                    .unwrap_or_default(),
+            )),
             Box::new(BottomControls::new()),
         ];
 
@@ -375,6 +380,11 @@ impl App {
                     {
                         self.media_session
                             .set_track_title(active_station.clone(), title.clone());
+                    }
+                }
+                Action::StreamDetails { .. } => {
+                    if let Some(help) = self.components.get_mut(COMPONENT_HELP) {
+                        let _ = help.update(action.clone());
                     }
                 }
                 Action::Error(msg) => {
@@ -943,6 +953,15 @@ impl App {
 
     /// Render the UI
     fn render(&mut self, tui: &mut Tui) -> Result<()> {
+        if let Some(help) = self.components.get_mut(COMPONENT_HELP) {
+            help.update(Action::SetSelectedStation(
+                self.active_station
+                    .and_then(|index| self.stations.get(index))
+                    .cloned(),
+            ))?;
+            help.update(Action::SetPlaybackState(self.playback_state.clone()))?;
+            help.update(Action::SetVolume(self.volume))?;
+        }
         tui.draw(|frame| {
             let layout = Self::calculate_layout(frame.area());
 

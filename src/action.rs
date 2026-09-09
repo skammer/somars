@@ -48,7 +48,18 @@ pub enum Action {
     Help,
 
     // Metadata
-    MetadataUpdate { station: String, title: String },
+    MetadataUpdate {
+        station: String,
+        title: String,
+    },
+
+    StreamDetails {
+        url: String,
+        format: String,
+        bitrate: Option<u32>,
+        sample_rate: u32,
+        channels: u16,
+    },
 
     // State update (for components)
     UpdateStations(Vec<crate::station::Station>),

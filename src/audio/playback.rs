@@ -217,6 +217,8 @@ enum RestartReason {
 }
 
 struct PreparedAttempt {
+    bitrate: Option<u32>,
+    format: String,
     source: BufferedStreamSource,
     stats: Arc<PlaybackBufferStats>,
     reconnect_requested: Arc<AtomicBool>,
@@ -265,6 +267,14 @@ pub fn start_playback(
                     return Err(error);
                 }
             };
+
+            let _ = action_tx.send(Action::StreamDetails {
+                url: station_url.clone(),
+                format: prepared.format.clone(),
+                bitrate: prepared.bitrate,
+                sample_rate: prepared.source.sample_rate(),
+                channels: prepared.source.channels(),
+            });
 
             let startup_samples = config
                 .startup_buffer_samples(prepared.source.sample_rate(), prepared.source.channels());
@@ -480,6 +490,7 @@ async fn prepare_attempt(
         }
     });
 
+    let reported_bitrate = icy_headers.bitrate();
     let config_for_decoder = config.clone();
     let is_aac = parse_url(&station_url)?.path().ends_with("-aac");
     let source_result = tokio::task::spawn_blocking(move || {
@@ -512,6 +523,8 @@ async fn prepare_attempt(
     let (source, stats) = source_result?;
 
     Ok(PreparedAttempt {
+        bitrate: reported_bitrate,
+        format: if is_aac { "AAC" } else { "MP3" }.to_string(),
         source,
         stats,
         reconnect_requested,

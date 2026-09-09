@@ -182,8 +182,8 @@ echo "tune groovesalad" | socat -u - udp-datagram:255.255.255.255:8069,reuseport
 - `Enter` - Play selected station
 - `Space` - Toggle pause/play
 - `+/-` - Adjust volume
-- `?` or `/` - Open help
-- `Esc` - Close help
+- `?` or `/` - Open app information, scrobbling setup and current stream stats
+- `Esc` - Close app information (PgUp/PgDn scroll on small terminals)
 - `q` - Quit
 
 ## Desktop media controls
