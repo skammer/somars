@@ -205,7 +205,45 @@ playerctl --player=somars metadata
 
 ## Linux audio troubleshooting
 
-If audio initialization fails, verify that an output device is available and not busy, and that the ALSA development files above are installed. For repeated underruns, try increasing `audio_output_buffer_frames` in the config, for example from `4096` to `8192`.
+On Linux, somars opens the default ALSA output. A successful build followed by
+`pcm_dmix ... unable to open slave` means ALSA could not open the configured
+output device. Installing `alsa-utils` provides diagnostic tools; it does not
+configure audio routing for somars.
+
+On Arch Linux, first check the available devices and test the default output
+(the last command plays a test sound; lower your volume first):
+
+```bash
+aplay -l
+aplay -L
+speaker-test -D default -c 2 -l 1
+```
+
+If you already use **PipeWire**, install `pipewire-alsa` to route ALSA clients
+through it, and check your user services:
+
+```bash
+sudo pacman -S pipewire-alsa
+systemctl --user status pipewire wireplumber
+wpctl status
+```
+
+If you use **PulseAudio** instead, install `pulseaudio-alsa`. Choose the bridge
+matching your existing audio server. Custom `~/.asoundrc` or `/etc/asound.conf`
+settings can override the default device; check them if the default output
+still fails. For a direct ALSA setup, check device selection, permissions,
+and whether another process holds the device.
+
+See ArchWiki: [PipeWire ALSA clients](https://wiki.archlinux.org/title/PipeWire#ALSA_clients),
+[PulseAudio ALSA configuration](https://wiki.archlinux.org/title/PulseAudio#ALSA),
+and [ALSA troubleshooting](https://wiki.archlinux.org/title/Advanced_Linux_Sound_Architecture/Troubleshooting).
+
+If somars exits with staircase-shaped error text, run `stty sane`
+to restore normal terminal input and line breaks. This is a separate terminal
+cleanup bug, not evidence of a failed installation.
+
+For repeated underruns after audio starts, try increasing
+`audio_output_buffer_frames` in the config, for example from `4096` to `8192`.
 
 ## License
 MIT License

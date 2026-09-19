@@ -2,16 +2,9 @@ use clap::Parser;
 use serde::{Deserialize, Serialize};
 use tracing::{error, info, warn};
 
-use crossterm::{
-    execute,
-    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
-};
-
-use ratatui::{backend::CrosstermBackend, Terminal};
-
 use std::{
     collections::HashMap,
-    io, mem,
+    mem,
     net::SocketAddr,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -182,19 +175,7 @@ async fn async_main() -> color_eyre::eyre::Result<()> {
         .as_deref()
         .and_then(|path| scrobbling::start(&config.scrobbling, path));
 
-    // Setup terminal
-    enable_raw_mode().map_err(|e| color_eyre::eyre::eyre!("Failed to enable raw mode: {}", e))?;
-    let mut stdout = io::stdout();
-    execute!(
-        stdout,
-        EnterAlternateScreen,
-        crossterm::terminal::Clear(crossterm::terminal::ClearType::All)
-    )?;
-    let backend = CrosstermBackend::new(stdout);
-    let mut terminal = Terminal::new(backend)?;
-    terminal.clear()?;
-
-    // Create app state
+    // Initialize audio before App::run enters raw mode so startup errors remain readable.
     let stream = OutputStreamBuilder::from_default_device()
          .and_then(|builder| {
              builder
@@ -206,8 +187,9 @@ async fn async_main() -> color_eyre::eyre::Result<()> {
          error::AppError::Audio(format!("Failed to initialize audio output stream: {}. This could be due to:\n\
                                          - No audio output device available\n\
                                          - Audio device is busy or locked by another application\n\
-                                         - Missing audio system dependencies (e.g., ALSA on Linux)\n\
-                                         Try checking your system's audio settings or restarting your audio service.", e))
+                                         - Incorrect default audio device or audio server configuration\n\
+                                         On Linux, test the ALSA default device with: speaker-test -D default -c 2 -l 1\n\
+                                         On Arch, an existing PipeWire setup needs pipewire-alsa; PulseAudio needs pulseaudio-alsa.", e))
      })?;
 
     let mixer = stream.mixer();
@@ -420,11 +402,6 @@ async fn async_main() -> color_eyre::eyre::Result<()> {
     }
 
     info!("Application shutdown completed");
-
-    // Cleanup terminal
-    disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
-    terminal.show_cursor()?;
 
     // Forget the OutputStream to prevent the warning message
     // This is safe since we're about to exit anyway

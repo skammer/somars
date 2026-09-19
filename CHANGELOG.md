@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6
+- Fixed staircase-shaped startup errors and broken terminal input when audio initialization fails by removing duplicate terminal setup before audio initialization.
+- Improved audio startup error guidance and documented Arch Linux ALSA diagnostics and routing through PipeWire or PulseAudio.
+
 ## 0.2.5
 - Replaced duplicate help shortcuts with application information, per-service scrobbling status, and current stream details (format, ICY bitrate, sample rate, channels, and volume).
 - Organized the information popup into aligned rows with colored headings and statuses in English and Russian.
